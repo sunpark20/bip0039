@@ -1,0 +1,15 @@
+{
+  "originHash" : "79f85210c8edf0dd7fed1e93f48d95a263c30b2e0f5cce46d2970a33672d322b",
+  "pins" : [
+    {
+      "identity" : "errorreport",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sunpark20/errorreport.git",
+      "state" : {
+        "revision" : "e920a2acb98c59de2576b76259a43c21a63ce308",
+        "version" : "1.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}

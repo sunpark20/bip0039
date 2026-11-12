@@ -58,4 +58,14 @@ final class SearchSessionTests: XCTestCase {
         XCTAssertTrue(freshSession.query.isEmpty)
         XCTAssertFalse(freshSession.isKeyboardVisible)
     }
+
+    func testResetClearsSelectedWordAndSettings() {
+        let session = SearchSession()
+        session.select("above")
+        session.isSettingsPresented = true
+        XCTAssertEqual(session.selectedWord?.word, "above")
+        session.reset()
+        XCTAssertNil(session.selectedWord)
+        XCTAssertFalse(session.isSettingsPresented)
+    }
 }

@@ -16,9 +16,9 @@ final class SearchUITests: XCTestCase {
         app.buttons["openSearch"].tap()
         type("act")
         XCTAssertEqual(app.staticTexts["searchQuery"].value as? String, "act")
-        XCTAssertTrue(app.staticTexts["word_abstract"].exists)
-        XCTAssertTrue(app.staticTexts["word_action"].exists)
-        XCTAssertFalse(app.staticTexts["word_ability"].exists)
+        XCTAssertTrue(app.buttons["word_abstract"].exists)
+        XCTAssertTrue(app.buttons["word_action"].exists)
+        XCTAssertFalse(app.buttons["word_ability"].exists)
         XCTAssertEqual(app.keyboards.count, 0)
         XCTAssertEqual(app.textFields.count, 0)
         capture("02-search-act")
@@ -33,7 +33,7 @@ final class SearchUITests: XCTestCase {
         app.buttons["closeSearch"].tap()
         XCTAssertTrue(app.buttons["openSearch"].exists)
         XCTAssertFalse(app.buttons["key_a"].exists)
-        XCTAssertTrue(app.staticTexts["word_abandon"].exists)
+        XCTAssertTrue(app.buttons["word_abandon"].exists)
         app.buttons["openSearch"].tap()
         XCTAssertEqual(app.staticTexts["searchQuery"].value as? String, "Empty")
     }
@@ -70,15 +70,65 @@ final class SearchUITests: XCTestCase {
         assertReset()
     }
 
+    func testDictionarySheetShowsDefinitionAndCloses() {
+        let word = app.buttons["word_above"]
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        word.tap()
+        XCTAssertTrue(app.staticTexts["dictionaryWord"].waitForExistence(timeout: 15))
+        let definition = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Physically over; on top of")).firstMatch
+        XCTAssertTrue(definition.waitForExistence(timeout: 15))
+        let example = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "He always put his coat on")).firstMatch
+        XCTAssertTrue(example.exists)
+        capture("06-dictionary-above")
+        app.buttons["closeDictionary"].tap()
+        XCTAssertTrue(app.buttons["openSearch"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closeDictionary"].exists)
+    }
+
+    func testDictionaryOpensWhileKeyboardVisibleAndLargeEntryRenders() {
+        app.buttons["openSearch"].tap()
+        type("act")
+        let word = app.buttons["word_act"]
+        XCTAssertTrue(word.isHittable)
+        word.tap()
+        XCTAssertTrue(app.staticTexts["dictionaryWord"].waitForExistence(timeout: 15))
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["closeDictionary"].isHittable)
+        app.buttons["closeDictionary"].tap()
+        XCTAssertEqual(app.staticTexts["searchQuery"].value as? String, "act")
+    }
+
+    func testSettingsShowsLicensesAndCloses() {
+        app.buttons["openSettings"].tap()
+        XCTAssertTrue(app.staticTexts["Open Source & Licenses"].waitForExistence(timeout: 5)
+                      || app.otherElements["Open Source & Licenses"].exists)
+        XCTAssertTrue(app.buttons["license_wiktionary"].exists)
+        app.buttons["closeSettings"].tap()
+        XCTAssertTrue(app.buttons["openSearch"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closeSettings"].exists)
+    }
+
+    func testBackgroundClosesDictionarySheet() {
+        app.buttons["word_above"].tap()
+        XCTAssertTrue(app.buttons["closeDictionary"].waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        assertReset()
+        XCTAssertFalse(app.buttons["closeDictionary"].exists)
+    }
+
     func testScrollAndInputLimit() {
         app.scrollViews["wordList"].swipeUp()
         app.buttons["openSearch"].tap()
         type("abandonzz")
         XCTAssertEqual(app.staticTexts["searchQuery"].value as? String, "abandonz")
         app.buttons["deleteLetter"].tap()
-        XCTAssertTrue(app.staticTexts["word_abandon"].isHittable)
+        XCTAssertTrue(app.buttons["word_abandon"].isHittable)
         app.buttons["clearSearch"].tap()
-        XCTAssertTrue(app.staticTexts["word_abandon"].isHittable)
+        XCTAssertTrue(app.buttons["word_abandon"].isHittable)
     }
 
     func testKeyboardUsesNativeLetterPositions() {
@@ -151,7 +201,7 @@ final class SearchUITests: XCTestCase {
     }
 
     private func waitUntilVisible(_ identifier: String) {
-        let element = app.staticTexts[identifier]
+        let element = app.buttons[identifier]
         let visible = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND hittable == true"),
             object: element)
@@ -162,7 +212,7 @@ final class SearchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["openSearch"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["key_a"].exists)
         XCTAssertFalse(app.staticTexts["searchQuery"].exists)
-        XCTAssertTrue(app.staticTexts["word_abandon"].isHittable)
+        XCTAssertTrue(app.buttons["word_abandon"].isHittable)
     }
 
     private func type(_ text: String) {

@@ -6,10 +6,31 @@ final class SearchSession: ObservableObject {
     @Published private(set) var query = ""
     @Published private(set) var isKeyboardVisible = false
     @Published private(set) var scrollRevision = 0
+    @Published var selectedWord: SelectedWord?
+    @Published var isSettingsPresented = false
+    @Published private(set) var dictionary: WiktionaryDictionary?
+    @Published private(set) var dictionaryLoadFailed = false
+    let player = PronunciationPlayer()
     let wordList: WordList?
+
+    struct SelectedWord: Identifiable, Equatable {
+        let word: String
+        var id: String { word }
+    }
 
     init() {
         wordList = try? WordList()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let loaded = try? WiktionaryDictionary()
+            await MainActor.run {
+                self?.dictionary = loaded
+                self?.dictionaryLoadFailed = (loaded == nil)
+            }
+        }
+    }
+
+    func select(_ word: String) {
+        selectedWord = SelectedWord(word: word)
     }
 
     var results: [String] { wordList?.matches(query) ?? [] }
@@ -38,6 +59,9 @@ final class SearchSession: ObservableObject {
     }
 
     func reset() {
+        player.stop()
+        selectedWord = nil
+        isSettingsPresented = false
         clear()
         isKeyboardVisible = false
     }

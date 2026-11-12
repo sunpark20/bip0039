@@ -6,11 +6,23 @@ struct WordListView: View {
     var body: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
-                Text("english")
-                    .font(.title3.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 56)
-                    .accessibilityAddTraits(.isHeader)
+                ZStack(alignment: .trailing) {
+                    Text("english")
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
+                    Button { session.isSettingsPresented = true } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 20))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("openSettings")
+                    .padding(.trailing, 8)
+                }
+                .frame(minHeight: 56)
 
                 if session.wordList == nil {
                     Text("Word list unavailable")
@@ -34,6 +46,15 @@ struct WordListView: View {
             }
         }
         .preferredColorScheme(.light)
+        .sheet(isPresented: $session.isSettingsPresented) {
+            SettingsView { session.isSettingsPresented = false }
+        }
+        .sheet(item: $session.selectedWord, onDismiss: session.player.stop) { item in
+            DictionaryView(word: item.word,
+                           dictionary: session.dictionary,
+                           loadFailed: session.dictionaryLoadFailed,
+                           player: session.player) { session.selectedWord = nil }
+        }
     }
 
     private var searchButton: some View {
@@ -72,10 +93,14 @@ struct WordListView: View {
                                     .padding(.top, 8)
                             } else {
                                 ForEach(results, id: \.self) { word in
-                                    Text(word)
-                                        .font(.body)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .accessibilityIdentifier("word_\(word)")
+                                    Button { session.select(word) } label: {
+                                        Text(word)
+                                            .font(.body)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("word_\(word)")
                                 }
                             }
                         }
@@ -86,6 +111,9 @@ struct WordListView: View {
                     }
                     .scrollIndicators(.hidden)
                     .clipped()
+                    .onTapGesture {
+                        if session.isKeyboardVisible { session.reset() }
+                    }
                     .accessibilityIdentifier("wordList")
 
                     if !results.isEmpty {

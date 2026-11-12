@@ -1,0 +1,32 @@
+Dictionary data license notices
+===============================
+
+Definitions, usage examples, quotations and IPA transcriptions
+--------------------------------------------------------------
+The English-language definitions, usage examples, quotations (with their
+source citations) and IPA pronunciations in dictionary.json are extracted
+from English Wiktionary (https://en.wiktionary.org), from the
+enwiktionary "latest" pages-articles multistream dump retrieved on
+2026-11-11. The newest page revision contained in that dump is dated
+2026-11-01. Text is shown as extracted; wiki markup was converted to plain
+text and templates were rendered to plain words.
+
+The text is available under the Creative Commons Attribution-ShareAlike 4.0
+License (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/) and
+the GNU Free Documentation License (GFDL), as published by Wikimedia
+(https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use). Wiktionary
+contributors are credited in each entry's page history at
+https://en.wiktionary.org. Quoted passages are cited by their original
+authors and remain subject to their own terms where applicable.
+
+Pronunciation recordings
+------------------------
+The audio files in the Audio folder (*.m4a) are derived from recordings on
+Wikimedia Commons (https://commons.wikimedia.org). Each file was converted
+from its original format to mono AAC; no other changes were made. Every
+recording is licensed individually by its author. The original Commons file
+name, author, license and source page for each recording are listed in
+Audio-CREDITS.json (key = file name inside the Audio folder).
+
+Use of the data in this app does not imply endorsement by the Wikimedia
+Foundation, Wiktionary contributors or recording authors.
