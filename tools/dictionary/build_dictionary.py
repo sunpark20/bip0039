@@ -6,6 +6,7 @@ Reads English Wiktionary wikitext straight from a local multistream dump
 
   BIP39/Resources/dictionary.json        minified dictionary
   tools/dictionary/audio_manifest.json   output m4a name -> Commons file + accent
+  (also merges tools/dictionary/audio_extra.json from discover_audio.py)
 
 Usage:
   python3 -I tools/dictionary/build_dictionary.py [--dump-dir DIR] [--raw-cache FILE]
@@ -32,6 +33,7 @@ REPO = Path(__file__).resolve().parents[2]
 WORDS_FILE = REPO / "BIP39" / "Resources" / "english.txt"
 OUT_JSON = REPO / "BIP39" / "Resources" / "dictionary.json"
 MANIFEST = REPO / "tools" / "dictionary" / "audio_manifest.json"
+EXTRA = REPO / "tools" / "dictionary" / "audio_extra.json"  # made by discover_audio.py
 DEFAULT_DUMP_DIR = Path.home() / "0.code" / "bip39-wiktionary" / ".cache"
 
 POS_NAMES = {
@@ -517,6 +519,33 @@ def load_raw(dump_dir, words, cache):
     return raw
 
 
+# ---------------------------------------------------------------- US-only IPA
+
+US_TOKENS = {"us", "usa", "general american", "ga", "genam"}
+US_VARIANTS = {"cot-caught", "non-cot-caught", "mmmm", "nmmm", "æ-tensing", "non-æ-tensing",
+               "t-flapping", "non-t-flapping", "cheer-chair", "non-cheer-chair", "ca", "canada"}
+
+
+def _tokens(label):
+    return [t.strip().strip("<>").strip().lower() for t in label.split(",") if t.strip()]
+
+
+def us_only_ipa(ipa):
+    """Keep only US pronunciations: US-labelled, else unlabelled, else US-variant labels.
+    Labels are dropped from the result (everything left is US)."""
+    for keep in (lambda a: any(t in US_TOKENS for t in _tokens(a)),
+                 lambda a: not a.strip(),
+                 lambda a: any(t in US_VARIANTS for t in _tokens(a))):
+        picked = [i for i in ipa if keep(i["a"])]
+        if picked:
+            out = []
+            for i in picked:
+                if not any(o["v"] == i["v"] for o in out):
+                    out.append({"a": "", "v": i["v"]})
+            return out
+    return []
+
+
 # ---------------------------------------------------------------- main
 
 def slug(s):
@@ -539,6 +568,7 @@ def main():
             if page and english_section(page["text"]):
                 entry = parse_entry(page["text"])
                 break
+        entry["ipa"] = us_only_ipa(entry["ipa"])
         audio = []
         for a in entry["audio"]:
             base = f"{w}-{slug(a['a'])}"
@@ -551,6 +581,19 @@ def main():
             audio.append({"a": a["a"] or "Audio", "f": name})
         entry["audio"] = audio
         data[w] = entry
+
+    # merge extra recordings found by discover_audio.py (skip name collisions)
+    if EXTRA.exists():
+        order = ["US", "UK", "AU", "CA", "NZ", "IN", "IE", "ZA", "SG"]
+        rk = lambda l: 100 if l == "Audio" else (order.index(l) if l in order else 50)
+        for name, v in json.loads(EXTRA.read_text(encoding="utf-8")).items():
+            if name in manifest:
+                print("extra name collision, skipped:", name)
+                continue
+            manifest[name] = {"file": v["file"], "accent": v["accent"]}
+            data[v["word"]]["audio"].append({"a": v["accent"], "f": name})
+        for e in data.values():
+            e["audio"].sort(key=lambda a: (rk(a["a"]), len(a["f"]), a["f"]))
 
     OUT_JSON.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")

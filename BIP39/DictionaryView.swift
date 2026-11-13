@@ -64,24 +64,22 @@ struct DictionaryView: View {
     }
 
     private func header(_ entry: DictEntry?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(word)
-                .font(.largeTitle.weight(.bold))
-                .padding(.trailing, 56)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("dictionaryWord")
-            if let entry {
-                ForEach(Array(entry.ipa.enumerated()), id: \.offset) { _, ipa in
-                    HStack(spacing: 8) {
-                        if !ipa.a.isEmpty {
-                            Text(ipa.a).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        }
-                        Text(ipa.v).font(.body)
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(word)
+                    .font(.largeTitle.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("dictionaryWord")
+                if let entry, !entry.ipa.isEmpty {
+                    Text(entry.ipa.map(\.v).joined(separator: "  "))
+                        .font(.body)
+                        .foregroundStyle(Color(white: 0.3))
+                        .accessibilityIdentifier("dictionaryIPA")
                 }
-                if !entry.audio.isEmpty {
-                    FlowButtons(entry: entry, player: player)
-                }
+            }
+            .padding(.trailing, 56)
+            if let entry, !entry.audio.isEmpty {
+                FlowButtons(entry: entry, player: player)
             }
         }
     }
@@ -148,25 +146,71 @@ struct DictionaryView: View {
     }
 }
 
+/// One speaker icon followed by compact, wrapping chips (one per recording).
 private struct FlowButtons: View {
     let entry: DictEntry
     @ObservedObject var player: PronunciationPlayer
 
     var body: some View {
         let clips = Array(entry.audio.enumerated())
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(clips, id: \.offset) { index, clip in
-                Button { player.play(clip) } label: {
-                    Label(clip.a.isEmpty ? "Audio \(index + 1)" : clip.a,
-                          systemImage: player.playingFile == clip.f ? "speaker.wave.3.fill" : "speaker.wave.2")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background(Color(white: 0.94), in: Capsule())
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "speaker.wave.2.fill")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(height: 36)
+                .accessibilityHidden(true)
+            WrapLayout(spacing: 6) {
+                ForEach(clips, id: \.offset) { index, clip in
+                    let playing = player.playingFile == clip.f
+                    let title = (clip.a.isEmpty || clip.a == "Audio") ? "\(index + 1)" : clip.a
+                    Button { player.play(clip) } label: {
+                        Text(title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(playing ? Color.white : Color.black)
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 36, minHeight: 36)
+                            .background(playing ? Color.black : Color(white: 0.94), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play \(title)")
+                    .accessibilityIdentifier("play_\(clip.f)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("play_\(clip.f)")
             }
         }
+    }
+}
+
+/// Left-to-right layout that wraps to the next line when a row is full.
+private struct WrapLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(width: bounds.width, subviews: subviews)
+        for (subview, origin) in zip(subviews, result.origins) {
+            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                          proposal: .unspecified)
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return (CGSize(width: maxX, height: y + rowHeight), origins)
     }
 }

@@ -28,7 +28,7 @@ targets:
         INFOPLIST_FILE: BIP39/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   BIP39Tests:
     type: bundle.unit-test

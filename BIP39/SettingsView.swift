@@ -12,6 +12,12 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
+                    Text("This app keeps no records of anything you do, such as tapping words or playing audio. Use only copies installed from the official App Store.")
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("noRecordNotice")
+                }
+
+                Section {
                     LabeledContent("App", value: "BIP39")
                     LabeledContent("Version", value: "\(metadata.version) (\(metadata.build))")
                 }
@@ -34,9 +40,6 @@ struct SettingsView: View {
                     notice("English Wiktionary", file: "Dictionary-LICENSE", id: "license_wiktionary")
                     NavigationLink("Pronunciation audio credits") { AudioCreditsView() }
                         .accessibilityIdentifier("license_audio")
-                    notice("ReportKit", id: "license_reportkit",
-                           text: "ReportKit\nhttps://github.com/sunpark20/errorreport\n\nA small helper by the app author that builds the public GitHub issue-form link used by the bug report button. It sends nothing by itself; the link is opened in Safari only when you tap the button.")
-                    notice("BIP39 app (MIT)", file: "App-LICENSE", id: "license_app")
                 }
             }
             .navigationTitle("Settings")
@@ -102,43 +105,39 @@ private struct NoticeView: View {
     }
 }
 
-private struct AudioCredit: Decodable, Identifiable {
-    let key: String
-    let file: String
-    let artist: String
-    let license: String
-    let url: String
-    var id: String { key }
+/// One line per recording author (all their files combined).
+private struct AudioAuthor: Identifiable {
+    let name: String
+    let licenses: String
+    let count: Int
+    var id: String { name }
 }
 
 private struct AudioCreditsView: View {
-    @State private var credits: [AudioCredit]?
+    @State private var authors: [AudioAuthor]?
 
     var body: some View {
         Group {
-            if let credits {
-                if credits.isEmpty {
+            if let authors {
+                if authors.isEmpty {
                     Text("No audio credits.").foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            Text("Recordings from Wikimedia Commons, each under its author's license.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                            ForEach(credits) { c in
+                    List {
+                        Section {
+                            ForEach(authors) { a in
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.file).font(.footnote.weight(.semibold))
-                                    Text("\(c.artist.isEmpty ? "Unknown" : c.artist) — \(c.license.isEmpty ? "unknown license" : c.license)")
+                                    Text(a.name).font(.footnote.weight(.semibold)).lineLimit(2)
+                                    Text("\(a.licenses) · \(a.count)")
                                         .font(.caption).foregroundStyle(.secondary)
-                                    if !c.url.isEmpty {
-                                        Text(c.url).font(.caption2).foregroundStyle(.secondary)
-                                    }
                                 }
                             }
+                        } header: {
+                            Text("Recordings from Wikimedia Commons, credited by author with each license. Per-file details are on Commons.")
+                                .textCase(nil)
                         }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .listStyle(.plain)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -148,19 +147,28 @@ private struct AudioCreditsView: View {
         .navigationTitle("Audio credits")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            credits = await Task.detached(priority: .userInitiated) { Self.load() }.value
+            authors = await Task.detached(priority: .userInitiated) { Self.load() }.value
         }
     }
 
-    private nonisolated static func load() -> [AudioCredit] {
+    private nonisolated static func load() -> [AudioAuthor] {
         struct Raw: Decodable {
-            let file: String?, artist: String?, license: String?, url: String?
+            let artist: String?, license: String?
         }
         guard let url = Bundle.main.url(forResource: "Audio-CREDITS", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let raw = try? JSONDecoder().decode([String: Raw].self, from: data) else { return [] }
-        return raw.map { k, v in
-            AudioCredit(key: k, file: v.file ?? k, artist: v.artist ?? "", license: v.license ?? "", url: v.url ?? "")
-        }.sorted { $0.key < $1.key }
+        var byAuthor: [String: (licenses: Set<String>, count: Int)] = [:]
+        for v in raw.values {
+            let name = (v.artist ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = name.isEmpty ? "Unknown" : name
+            let lic = (v.license ?? "").isEmpty ? "unknown license" : v.license!
+            var e = byAuthor[key] ?? ([], 0)
+            e.licenses.insert(lic)
+            e.count += 1
+            byAuthor[key] = e
+        }
+        return byAuthor.map { AudioAuthor(name: $0.key, licenses: $0.value.licenses.sorted().joined(separator: ", "), count: $0.value.count) }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
     }
 }
